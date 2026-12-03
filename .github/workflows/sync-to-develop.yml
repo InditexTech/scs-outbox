@@ -4,33 +4,41 @@
 name: Sync default branch to develop
 
 on:
-  # The workflow checks out only the merged base branch, never fork-provided code.
-  pull_request_target:
-    types: [closed]
+  # A push to a release branch carries no fork-provided content: the merged
+  # pull request is resolved afterwards through the API.
+  push:
 
 permissions:
   contents: read
+  pull-requests: read # Resolves the merged pull request that landed the push; read-only.
 
 jobs:
   sync-to-develop:
     name: Synchronize default branch to develop
+    # A push trigger cannot read variables, so the configured release branch
+    # roles are filtered here, before any runner starts.
     if: >-
-      github.event.pull_request.merged &&
+      github.ref_type == 'branch' &&
+      !github.event.deleted &&
       vars.DEVELOPMENT_FLOW == 'git-flow' &&
-      !contains(join(github.event.pull_request.labels.*.name, ','), 'release-type')
+      vars.GIT_FLOW_RELEASE_BRANCH != '' &&
+      (github.ref_name == vars.GIT_FLOW_RELEASE_BRANCH ||
+      startsWith(github.ref_name, format('{0}-', vars.GIT_FLOW_RELEASE_BRANCH)))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
-      group: sync-to-develop-${{ github.repository }}-${{ github.event.pull_request.base.ref }}
+      group: sync-to-develop-${{ github.repository }}-${{ github.ref_name }}
       cancel-in-progress: false
     env:
-      SYNC_BASE_REF: ${{ github.event.pull_request.base.ref }}
+      SYNC_BASE_REF: ${{ github.ref_name }}
     steps:
       - name: Resolve sync context
         id: context
         env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          BASE_BRANCH: ${{ github.ref_name }}
           DEVELOPMENT_BRANCH: ${{ vars.GIT_FLOW_DEVELOPMENT_BRANCH }}
+          GH_TOKEN: ${{ github.token }}
+          PUSHED_SHA: ${{ github.sha }}
           RELEASE_BRANCH: ${{ vars.GIT_FLOW_RELEASE_BRANCH }}
         run: |
           set -euo pipefail
@@ -56,24 +64,47 @@ jobs:
             exit 0
           fi
 
+          # The pull request that landed this push is read from the API; a
+          # push without one (a release commit, a direct push) is not synced.
+          source_pr="$(gh api \
+            "repos/$GITHUB_REPOSITORY/commits/$PUSHED_SHA/pulls" \
+            --paginate |
+            jq -r -s --arg base "$BASE_BRANCH" '
+              [.[][] | select(.merged_at != null and .base.ref == $base)][0]
+              | if . == null then empty
+                elif any(.labels[]; .name == "release-type") then "release"
+                else .number end')"
+
+          if [[ -z "$source_pr" ]]; then
+            echo "::notice title=Sync skipped::No merged pull request produced $PUSHED_SHA."
+            echo "should_sync=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [[ "$source_pr" == "release" ]]; then
+            echo "::notice title=Sync skipped::The pull request is labeled release-type."
+            echo "should_sync=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
           {
             echo "develop_branch=$develop_branch"
             echo "should_sync=true"
+            echo "source_pr=$source_pr"
           } >> "$GITHUB_OUTPUT"
 
-      # The checkout runs *before* any App credential exists. This event carries
-      # the base repository's secrets, so ordering is the cheap half of the
-      # defence: content that lands in the workspace cannot reach a credential
-      # that has not been minted yet.
+      # The checkout runs *before* any App credential exists, so content that
+      # lands in the workspace cannot reach a credential that has not been
+      # minted yet.
       - name: Checkout the exact merged revision
         if: steps.context.outputs.should_sync == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-          # Deliberately the base branch, not the merge SHA. Central policy
+          # Deliberately the pushed branch, not the SHA. Central policy
           # requires this ref, and the branch is trusted here: this event only
-          # fires for an already-merged pull request.
+          # fires for content already merged into a release branch.
           ref: ${{ env.SYNC_BASE_REF }}
 
       - name: Create GitHub App token
@@ -96,7 +127,7 @@ jobs:
         if: steps.context.outputs.should_sync == 'true'
         env:
           APP_SLUG: ${{ steps.app-token.outputs.app-slug }}
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          BASE_BRANCH: ${{ github.ref_name }}
           DEVELOP_BRANCH: ${{ steps.context.outputs.develop_branch }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
         run: |
@@ -148,10 +179,10 @@ jobs:
       - name: Create or update sync pull request
         if: steps.prepare.outputs.should_sync == 'true'
         env:
-          BASE_BRANCH: ${{ github.event.pull_request.base.ref }}
+          BASE_BRANCH: ${{ github.ref_name }}
           DEVELOP_BRANCH: ${{ steps.context.outputs.develop_branch }}
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          SOURCE_PULL_REQUEST: ${{ github.event.pull_request.number }}
+          SOURCE_PULL_REQUEST: ${{ steps.context.outputs.source_pr }}
           SYNC_BRANCH: ${{ steps.prepare.outputs.sync_branch }}
         run: |
           set -euo pipefail
@@ -237,10 +268,11 @@ jobs:
         if: >-
           failure() &&
           !cancelled() &&
-          steps.app-token.outcome == 'success'
+          steps.app-token.outcome == 'success' &&
+          steps.context.outputs.source_pr != ''
         env:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
-          SOURCE_PULL_REQUEST: ${{ github.event.pull_request.number }}
+          SOURCE_PULL_REQUEST: ${{ steps.context.outputs.source_pr }}
         run: |
           gh pr comment \
             "$SOURCE_PULL_REQUEST" \
