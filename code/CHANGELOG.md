@@ -9,7 +9,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- [#153](https://github.com/InditexTech/scs-outbox/issues/153) Avoid holding a database transaction and JDBC/MongoDB connection open during synchronous broker I/O in `OutboxMessagePublisher.publish(...)`, and remove redundant `@Transactional` from `delete(...)` on JDBC and MongoDB outbox repositories. Custom `OutboxMessagePublisherInterceptor` implementations that require a database transaction must now declare their own transactional boundary.
+- [#159](https://github.com/InditexTech/scs-outbox/pull/159) fix: avoid holding DB transaction and connection during synchronous broker I/O
+
+### Dependencies
+
+- [#124](https://github.com/InditexTech/scs-outbox/pull/124) chore(deps-dev): bump org.apache.maven.plugins:maven-surefire-plugin from 3.5.6 to 3.6.1 in /code
+- [#81](https://github.com/InditexTech/scs-outbox/pull/81) chore(deps-dev): bump org.apache.maven.plugins:maven-compiler-plugin from 3.15.0 to 3.16.0 in /code
+- [#127](https://github.com/InditexTech/scs-outbox/pull/127) chore(deps): bump org.jacoco:jacoco-maven-plugin from 0.8.15 to 0.8.16 in /code
+- [#126](https://github.com/InditexTech/scs-outbox/pull/126) chore(deps-dev): bump org.apache.maven.plugins:maven-failsafe-plugin from 3.5.6 to 3.6.1 in /code
+- [#130](https://github.com/InditexTech/scs-outbox/pull/130) chore(deps): bump org.mariadb.jdbc:mariadb-java-client from 3.5.10 to 3.5.11 in /code in the maven group across 1 directory
+- [#122](https://github.com/InditexTech/scs-outbox/pull/122) chore(deps): bump org.springframework.cloud:spring-cloud-dependencies from 2025.1.3 to 2025.1.4 in /code
+- [#118](https://github.com/InditexTech/scs-outbox/pull/118) chore(deps): bump org.postgresql:postgresql from 42.7.13 to 42.7.14 in /code
+- [#128](https://github.com/InditexTech/scs-outbox/pull/128) chore(deps-dev): bump org.apache.maven.plugins:maven-enforcer-plugin from 3.6.3 to 3.7.0 in /code
+- [#139](https://github.com/InditexTech/scs-outbox/pull/139) chore(deps): bump org.springframework.boot:spring-boot-dependencies from 4.1.2 to 4.1.3 in /code
+- [#150](https://github.com/InditexTech/scs-outbox/pull/150) chore(deps): bump shedlock.version from 7.10.1 to 7.12.0 in /code
 
 ## [1.2.0] - 2026-09-22
 
