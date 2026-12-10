@@ -73,16 +73,18 @@ jobs:
               exit 1
               ;;
           esac
-          case "${WORKING_DIRECTORY:-}" in
+          workdir="${WORKING_DIRECTORY:-$(jq -r '.working_directory // empty' "$descriptor")}"
+          case "$workdir" in
             ""|/*|..|../*|*/..|*/../*)
               echo "::error title=Invalid working directory::WORKING_DIRECTORY must be a non-empty relative repository path." >&2
               exit 1
               ;;
           esac
-          if [[ ! -d "$WORKING_DIRECTORY" ]]; then
-            echo "::error title=Missing working directory::'${WORKING_DIRECTORY}' is not a directory in this checkout." >&2
+          if [[ ! -d "$workdir" ]]; then
+            echo "::error title=Missing working directory::'${workdir}' is not a directory in this checkout." >&2
             exit 1
           fi
+          echo "WORKING_DIRECTORY=${workdir}" >> "$GITHUB_ENV"
           echo "PROJECT_TYPE=$project_type" >> "$GITHUB_ENV"
 
       - name: Set up workflow Java
@@ -111,7 +113,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Set up asdf-managed Java
-        uses: asdf-vm/actions/install@1902764435ca0dd2f3388eea723a4f92a4eb8302 # v4.0.0
+        uses: asdf-vm/actions/install@b7bcd026f18772e44fe1026d729e1611cc435d47 # v4.0.1
         with:
           tool_versions: ${{ steps.tool-versions.outputs.tool_versions }}
           asdf_version: ${{ env.ASDF_BRANCH_VERSION }}
@@ -218,6 +220,19 @@ jobs:
             echo "SONAR_COVERAGE_PATHS=${sonar_coverage}"
           } >> "$GITHUB_ENV"
 
+      - name: Resolve SonarCloud project version
+        run: |
+          project_version="$(git for-each-ref --sort=refname --sort=-creatordate \
+            --format='%(refname:lstrip=2)' refs/tags \
+            | grep -E '^([A-Za-z0-9][A-Za-z0-9._-]*-)?v?[0-9]+\.[0-9]+\.[0-9]+$' \
+            | head -n 1 || true)"
+          if [[ -n "$project_version" ]]; then
+            echo "SONAR_PROJECT_VERSION_ARG=-Dsonar.projectVersion=${project_version}" >> "$GITHUB_ENV"
+          else
+            echo "::notice title=SonarCloud project version::No release tag found; the analysis runs without sonar.projectVersion."
+            echo "SONAR_PROJECT_VERSION_ARG=" >> "$GITHUB_ENV"
+          fi
+
       - name: Run SonarCloud analysis
         uses: SonarSource/sonarqube-scan-action@22918119ff8e1ca75a623e15c8296b6ea4fbe28f # v8.2.1
         env:
@@ -233,3 +248,4 @@ jobs:
             -Dsonar.java.binaries=${{ env.SONAR_JAVA_BINARIES }}
             -Dsonar.java.test.binaries=${{ env.SONAR_JAVA_TEST_BINARIES }}
             -Dsonar.coverage.jacoco.xmlReportPaths=${{ env.SONAR_COVERAGE_PATHS }}
+            ${{ env.SONAR_PROJECT_VERSION_ARG }}

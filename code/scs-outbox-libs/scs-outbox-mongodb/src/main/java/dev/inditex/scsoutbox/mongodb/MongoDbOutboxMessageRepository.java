@@ -109,7 +109,6 @@ public class MongoDbOutboxMessageRepository implements OutboxMessageRepository {
   }
 
   @Override
-  @Transactional(propagation = Propagation.REQUIRED)
   public void delete(final OutboxMessage outboxMessage) {
     final Query searchQuery = new Query(Criteria.where("id").is(outboxMessage.getId().toString()));
     this.mongoTemplate.remove(searchQuery, OutboxMessageDocument.class, this.getCollectionName());
