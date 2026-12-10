@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-10
+
 ### Fixed
 
 - [#159](https://github.com/InditexTech/scs-outbox/pull/159) fix: avoid holding DB transaction and connection during synchronous broker I/O
@@ -119,7 +121,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Maven build configuration with javadocs and sources plugins
 - CI/CD workflows for release and testing
 
-[Unreleased]: https://github.com/InditexTech/scs-outbox/compare/1.2.0...HEAD
+[Unreleased]: https://github.com/InditexTech/scs-outbox/compare/1.3.0...HEAD
+
+[1.3.0]: https://github.com/InditexTech/scs-outbox/compare/1.2.0...1.3.0
 
 [1.2.0]: https://github.com/InditexTech/scs-outbox/compare/1.1.0...1.2.0
 
