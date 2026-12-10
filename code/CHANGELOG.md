@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- [#153](https://github.com/InditexTech/scs-outbox/issues/153) Avoid holding a database transaction and JDBC/MongoDB connection open during synchronous broker I/O in `OutboxMessagePublisher.publish(...)`, and remove redundant `@Transactional` from `delete(...)` on JDBC and MongoDB outbox repositories. Custom `OutboxMessagePublisherInterceptor` implementations that require a database transaction must now declare their own transactional boundary.
+
 ## [1.2.0] - 2026-09-22
 
 ### Added

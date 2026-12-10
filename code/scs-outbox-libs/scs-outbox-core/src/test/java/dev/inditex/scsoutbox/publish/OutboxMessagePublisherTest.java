@@ -10,9 +10,11 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import dev.inditex.scsoutbox.InMemoryOutboxMessageRepository;
 import dev.inditex.scsoutbox.OutboxMessage;
@@ -20,6 +22,12 @@ import dev.inditex.scsoutbox.OutboxMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 class OutboxMessagePublisherTest {
 
@@ -87,6 +95,45 @@ class OutboxMessagePublisherTest {
       publisherWithTwoInterceptors.publish(message);
 
       verify(secondInterceptor).postSend(message);
+    }
+
+    @Test
+    void when_publishing_expect_no_database_transaction_active_during_broker_send() {
+      final PlatformTransactionManager transactionManager = mock(PlatformTransactionManager.class);
+      final AtomicBoolean txActiveDuringSend = new AtomicBoolean(true);
+      final OutboxMessageSender sender = msg -> {
+        txActiveDuringSend.set(TransactionSynchronizationManager.isActualTransactionActive());
+        return true;
+      };
+      final InMemoryOutboxMessageRepository repo = new InMemoryOutboxMessageRepository();
+      final OutboxMessage message = anOutboxMessage();
+      repo.save(message);
+
+      new ApplicationContextRunner()
+          .withUserConfiguration(TxEnabledPublisherConfig.class)
+          .withBean(PlatformTransactionManager.class, () -> transactionManager)
+          .withBean(OutboxMessageSender.class, () -> sender)
+          .withBean(InMemoryOutboxMessageRepository.class, () -> repo)
+          .run(context -> {
+            final OutboxMessagePublisher txAwarePublisher = context.getBean(OutboxMessagePublisher.class);
+            txAwarePublisher.publish(message);
+
+            assertThat(txActiveDuringSend.get()).isFalse();
+            verifyNoInteractions(transactionManager);
+            assertThat(repo.findAllOrderByCapturedAt(UNLIMITED)).isEmpty();
+          });
+    }
+  }
+
+  @Configuration
+  @EnableTransactionManagement
+  static class TxEnabledPublisherConfig {
+
+    @Bean
+    OutboxMessagePublisher outboxMessagePublisher(
+        final OutboxMessageSender sender,
+        final InMemoryOutboxMessageRepository repository) {
+      return new OutboxMessagePublisher(sender, repository, List.of());
     }
   }
 

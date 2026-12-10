@@ -7,7 +7,6 @@ import dev.inditex.scsoutbox.OutboxMessageRepository;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.transaction.annotation.Transactional;
 
 @RequiredArgsConstructor
 @Slf4j
@@ -19,7 +18,16 @@ public class OutboxMessagePublisher {
 
   private final List<OutboxMessagePublisherInterceptor> interceptors;
 
-  @Transactional
+  /**
+   * Publishes a single outbox message to the broker, invokes post-send interceptors, and deletes the message from the outbox repository.
+   *
+   * <p>This method is intentionally <strong>not</strong> {@code @Transactional}: broker publishing is synchronous network I/O that may
+   * block up to the producer's configured timeout (e.g. Kafka's {@code delivery.timeout.ms}), and a database transaction provides no
+   * rollback guarantee for broker I/O. Keeping the database connection out of the send phase prevents connection pool exhaustion during
+   * broker slowness or outages, and isolates best-effort post-send interceptors from the subsequent atomic delete.
+   *
+   * @param message the outbox message to publish
+   */
   public void publish(final OutboxMessage message) {
     final boolean sent = this.messageSender.send(message);
     if (!sent) {
