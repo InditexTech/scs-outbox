@@ -1,0 +1,27 @@
+code/CHANGELOG.md
+  s_4999515b4a6f21::t_1c67fcd6f592ed 10-13
+code/scs-outbox-it/scs-outbox-jdbc-it/src/test/java/dev/inditex/scsoutbox/it/jdbc/PublishingNoConnectionHeldDuringSendIT.java
+  s_4999515b4a6f21::t_644c4ff9320a72 1-205
+code/scs-outbox-libs/scs-outbox-core/src/main/java/dev/inditex/scsoutbox/publish/OutboxMessagePublisher.java
+  s_4999515b4a6f21::t_761cd9738862d7 21-30
+code/scs-outbox-libs/scs-outbox-core/src/main/java/dev/inditex/scsoutbox/publish/OutboxMessagePublisherInterceptor.java
+  s_4999515b4a6f21::t_f049c41492d1ed 13-16
+code/scs-outbox-libs/scs-outbox-core/src/test/java/dev/inditex/scsoutbox/publish/OutboxMessagePublisherTest.java
+  s_4999515b4a6f21::t_000d4aff6e28c0 13,17,25-30,99-137
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.6",
+  "base_commit_sha": "85a15fd6902417d4a144574d16132f3adfa44b64",
+  "prompts": {},
+  "sessions": {
+    "s_4999515b4a6f21": {
+      "agent_id": {
+        "tool": "opencode",
+        "id": "ses_da0e3c3edffe5oh53YewtGPPke",
+        "model": "gemini-4-neon"
+      },
+      "human_author": "Francisco Barbudo <franciscobru@ext.inditex.com>"
+    }
+  }
+}
