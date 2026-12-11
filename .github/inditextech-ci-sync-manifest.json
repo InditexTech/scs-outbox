@@ -36,7 +36,7 @@
   "creation_year": 2026,
   "integrity": {
     "algorithm": "hmac-sha256",
-    "signature": "5a47091986048592327b105c1f6f79e9310ed9c71f3d9aadf2b4184c7f7431d7"
+    "signature": "48f110ec5417249e2c9d257dd85a57974add42eab6268c953e080b9ae778be44"
   },
   "managed_by": "InditexTech CI governance",
   "managed_paths": {
@@ -55,7 +55,7 @@
     ".github/workflows/pr-verify.yml": "5628d1d93c09cb761602fcfc3857c325e2dc542cadc159a1edad58d1818d0de0",
     ".github/workflows/push-verify.yml": "643f6905fa30284af4a2eabac752293b2e785a5e82449bb6d97950624386829c",
     ".github/workflows/scorecard-analysis.yml": "b45c2a0f87801796cefb4363d9f1414891b0734bc07de3f50d4a880e22faea10",
-    ".github/workflows/sync-to-develop.yml": "7921fda10406d9a76ea87a95c1eb2809baa8a842bdcdc618af2e4d1df4945794"
+    ".github/workflows/sync-to-develop.yml": "603e0cb772d1dfa878a740b1637e7a672727d44da60cdb045d176933b507ae6d"
   },
   "managed_variables": {
     "DEVELOPMENT_FLOW": "git-flow",
@@ -76,7 +76,7 @@
   },
   "schema_version": 2,
   "source_digests": {
-    "base": "3f9d3073734892f6e7bf9120025706aa8361102c13522c9481fe586977cd2fbf",
+    "base": "bf8e1516cca3a19cb49059bc081fade2df9d6ca445e29ee7649416f6c5ae5385",
     "java": "15123f852601c5067d2e8024093efc8853a36c721bc00649a2a97e356f8a8df6"
   }
 }
