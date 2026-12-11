@@ -69,10 +69,14 @@ jobs:
           source_pr="$(gh api \
             "repos/$GITHUB_REPOSITORY/commits/$PUSHED_SHA/pulls" \
             --paginate |
-            jq -r -s --arg base "$BASE_BRANCH" '
-              [.[][] | select(.merged_at != null and .base.ref == $base)][0]
+            jq -r -s --arg base "$BASE_BRANCH" --arg sha "$PUSHED_SHA" '
+              [.[][] | select(.merged_at != null and .base.ref == $base and .merge_commit_sha == $sha)][0]
               | if . == null then empty
-                elif any(.labels[]; .name == "release-type") then "release"
+                elif ([.labels[].name | ascii_downcase] as $names
+                      | any($names[]; contains("release-type"))
+                        and (any($names[]; contains("skip-release")) | not))
+                     and .head.repo.full_name == .base.repo.full_name
+                     and (.head.ref | ascii_downcase) != "automated/ci-governance-sync" then "release"
                 else .number end')"
 
           if [[ -z "$source_pr" ]]; then
@@ -82,7 +86,7 @@ jobs:
           fi
 
           if [[ "$source_pr" == "release" ]]; then
-            echo "::notice title=Sync skipped::The pull request is labeled release-type."
+            echo "::notice title=Sync skipped::The pull request is a release pull request."
             echo "should_sync=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
