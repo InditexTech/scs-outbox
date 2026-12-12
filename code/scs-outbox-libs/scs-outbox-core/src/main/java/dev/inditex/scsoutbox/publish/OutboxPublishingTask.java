@@ -23,13 +23,23 @@ public class OutboxPublishingTask {
 
   private final PublishingProperties publishingProperties;
 
+  private final List<OutboxMessagePublishFilter> publishFilters;
+
   public OutboxPublishingTask(final OutboxMessageRepository repository, final ParallelPublisher parallelPublisher,
       final GroupingStrategy groupingStrategy,
       final PublishingProperties publishingProperties) {
+    this(repository, parallelPublisher, groupingStrategy, publishingProperties, List.of());
+  }
+
+  public OutboxPublishingTask(final OutboxMessageRepository repository, final ParallelPublisher parallelPublisher,
+      final GroupingStrategy groupingStrategy,
+      final PublishingProperties publishingProperties,
+      final List<OutboxMessagePublishFilter> publishFilters) {
     this.outboxMessageRepository = repository;
     this.parallelPublisher = parallelPublisher;
     this.groupingStrategy = groupingStrategy;
     this.publishingProperties = publishingProperties;
+    this.publishFilters = publishFilters != null ? List.copyOf(publishFilters) : List.of();
   }
 
   @Timed("outbox.publishing.time")
@@ -43,10 +53,19 @@ public class OutboxPublishingTask {
       return this.createReport(start, 0);
     }
 
-    final List<OutboxMessage> messages = this.fetchPendingMessages();
+    final List<OutboxMessage> messages = this.applyPublishFilters(this.fetchPendingMessages());
     final Map<GroupingKey, List<OutboxMessage>> group = this.groupingStrategy.group(messages);
     final int publishedCount = this.parallelPublisher.publish(group);
     return this.createReport(start, publishedCount);
+  }
+
+  private List<OutboxMessage> applyPublishFilters(final List<OutboxMessage> messages) {
+    if (this.publishFilters.isEmpty() || messages.isEmpty()) {
+      return messages;
+    }
+    return messages.stream()
+        .filter(message -> this.publishFilters.stream().allMatch(filter -> filter.test(message)))
+        .toList();
   }
 
   private OutboxPublishingTaskReport createReport(final Instant start, final int publishedCount) {

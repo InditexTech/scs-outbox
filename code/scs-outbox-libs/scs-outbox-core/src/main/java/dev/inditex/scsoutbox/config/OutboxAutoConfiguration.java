@@ -10,6 +10,7 @@ import java.util.concurrent.Executors;
 import dev.inditex.scsoutbox.MessageCaptureTxService;
 import dev.inditex.scsoutbox.OutboxMessageRepository;
 import dev.inditex.scsoutbox.OutboxServiceProperties;
+import dev.inditex.scsoutbox.compaction.CompactionKeyResolver;
 import dev.inditex.scsoutbox.config.producer.SyncProducerBinderListener;
 import dev.inditex.scsoutbox.config.producer.SyncProducerBinderResolver;
 import dev.inditex.scsoutbox.interceptor.MessageChannelAccessor;
@@ -20,6 +21,7 @@ import dev.inditex.scsoutbox.publish.GroupingStrategy;
 import dev.inditex.scsoutbox.publish.KafkaKeyGroupingKeyGenerator;
 import dev.inditex.scsoutbox.publish.KeyGroupingStrategy;
 import dev.inditex.scsoutbox.publish.OutboxMessageConverter;
+import dev.inditex.scsoutbox.publish.OutboxMessagePublishFilter;
 import dev.inditex.scsoutbox.publish.OutboxMessagePublisher;
 import dev.inditex.scsoutbox.publish.OutboxMessagePublisherInterceptor;
 import dev.inditex.scsoutbox.publish.OutboxMessageSender;
@@ -113,9 +115,10 @@ public class OutboxAutoConfiguration {
   @Bean
   public MessageCaptureTxService messageCaptureTxService(
       @Qualifier(OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME) final OutboxMessageRepository repository,
-      final OutboxServiceProperties outboxServiceProperties) {
+      final OutboxServiceProperties outboxServiceProperties,
+      final ObjectProvider<CompactionKeyResolver> compactionKeyResolverProvider) {
     return new MessageCaptureTxService(
-        repository, outboxServiceProperties);
+        repository, outboxServiceProperties, compactionKeyResolverProvider.getIfAvailable());
   }
 
   @Bean
@@ -156,9 +159,10 @@ public class OutboxAutoConfiguration {
       @Qualifier(OUTBOX_EXECUTOR_SERVICE_BEAN_NAME) final ExecutorService executorService,
       final OutboxMessagePublisher messagePublisher,
       final PublishingProperties publishingProperties,
-      GroupingStrategy groupingStrategy) {
+      final GroupingStrategy groupingStrategy,
+      final List<OutboxMessagePublishFilter> publishFilters) {
     final ParallelPublisher parallelPublisher = new ParallelPublisher(executorService, messagePublisher);
-    return new OutboxPublishingTask(publishingRepository, parallelPublisher, groupingStrategy, publishingProperties);
+    return new OutboxPublishingTask(publishingRepository, parallelPublisher, groupingStrategy, publishingProperties, publishFilters);
   }
 
   @ConditionalOnProperty(value = "scs-outbox.publishing.after-commit", havingValue = "true", matchIfMissing = false)

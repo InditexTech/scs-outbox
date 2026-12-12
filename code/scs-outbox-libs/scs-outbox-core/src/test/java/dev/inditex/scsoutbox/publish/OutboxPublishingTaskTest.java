@@ -251,4 +251,24 @@ class OutboxPublishingTaskTest extends AbstractOutboxPublishingTaskTest {
     this.assertPendingMessages(List.of(message1, message2));
   }
 
+  @Test
+  void publish_filters_skip_non_matching_messages_without_deleting_them() {
+    final PublishingProperties properties = new PublishingProperties(DEFAULT_BATCH_SIZE, "DESTINATION", Set.of(),
+        false, false);
+    final OutboxMessagePublishFilter allowReady = msg -> Boolean.TRUE.equals(msg.getHeaders().get("ready"));
+    final OutboxMessagePublishFilter excludeBlocked = msg -> !Boolean.TRUE.equals(msg.getHeaders().get("blocked"));
+    this.task = new OutboxPublishingTask(this.repository, this.parallelPublisher,
+        new KeyGroupingStrategy(new DestinationGroupingKeyGenerator()), properties, List.of(allowReady, excludeBlocked));
+
+    final OutboxMessage readyMsg = anOutboxMessageBuilder().headers(Map.of("ready", true)).build();
+    final OutboxMessage notReadyMsg = anOutboxMessageBuilder().headers(Map.of("ready", false)).build();
+    final OutboxMessage blockedMsg = anOutboxMessageBuilder().headers(Map.of("ready", true, "blocked", true)).build();
+    this.repository.init(List.of(readyMsg, notReadyMsg, blockedMsg));
+
+    this.task.run();
+
+    this.assertPublishedMessages(List.of(readyMsg));
+    this.assertPendingMessages(List.of(notReadyMsg, blockedMsg));
+  }
+
 }
