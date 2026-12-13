@@ -36,7 +36,7 @@ Compaction is split cleanly across the two existing outbox phases without modify
 2. **Publishing phase (DB-native compacted read and atomic delete):** Dedicated repository implementations (`CompactingJdbcOutboxMessageRepository` with PostgreSQL/MariaDB variants, and `CompactingMongoDbOutboxMessageRepository`) implement `OutboxMessageRepository`:
    - `save(..)` persists `compactionKey` (and lets JDBC assign a monotonic `COMPACTION_SEQ`).
    - `findAllOrderByCapturedAt*(maxResults)` lets the database compact across the **entire** pending table/collection and returns at most `maxResults` (`batch-size`) surviving messages (the latest per `(destination, compactionKey)` plus all uncompacted `compactionKey == null` messages), ordered by `capturedAt` ascending.
-   - `delete(message)` runs inside `OutboxMessagePublisher.publish(..)`'s `@Transactional` block **after** `StreamBridge.send(..)` succeeds synchronously, atomically deleting both the published winning message and all older superseded messages for that `(destination, compactionKey)`.
+   - `delete(message)` runs inside the repository's own `@Transactional(propagation = Propagation.REQUIRED)` boundary **after** `StreamBridge.send(..)` succeeds synchronously (`OutboxMessagePublisher.publish(..)` itself is intentionally non-transactional since PR #159 to avoid holding DB connections during broker I/O), atomically deleting both the published winning message and all older superseded messages for that `(destination, compactionKey)`.
 
 #### Alternatives considered and rejected
 
@@ -157,7 +157,7 @@ LIMIT ?
 
 `OutboxMessage` carries an optional `@Nullable String compactionKey` and a transient `@Nullable Object compactionToken` (excluded from serialization, broker headers, `equals`, `hashCode`, and `toString`). On JDBC, `compactionToken` holds the winner's `COMPACTION_SEQ`.
 
-Inside `OutboxMessagePublisher.publish(..)`'s `@Transactional` method, **only after `StreamBridge.send(..)` returns `true`**:
+In `CompactingJdbcOutboxMessageRepository.delete(..)` (inside its own `@Transactional(propagation = Propagation.REQUIRED)` boundary, invoked **only after `StreamBridge.send(..)` returns `true`**):
 
 - When `compactionKey == null`: executes `DELETE FROM SCS_OUTBOX WHERE ID = ?`.
 - When `compactionKey != null`: executes:
@@ -173,7 +173,7 @@ WHERE ID = ?
 - **Fetch (`CompactingMongoDbOutboxMessageRepository`):** Runs an aggregation pipeline over the full collection:
   1. Optional `$match: { destination: { $nin: pausedDestinations } }`.
   2. `$sort: { destination: 1, compactionKey: 1, capturedAt: -1, _id: -1 }`.
-  3. `$group` by `{ destination: "$destination", key: { $ifNull: ["$compactionKey", "$_id"] }, keyless: { $eq: [{ $ifNull: ["$compactionKey", null] }, null] } }`, keeping `latest: { $first: "$$ROOT" }` and `supersededIds: { $push: "$_id" }` (for keyed groups).
+  3. `$group` by `{ destination: "$destination", key: { $ifNull: ["$compactionKey", "$_id"] }, keyless: { $ne: [{ $type: "$compactionKey" }, "string"] } }`, keeping `latest: { $first: "$$ROOT" }` and `supersededIds: { $push: "$_id" }` (for keyed groups).
   4. `$sort: { "latest.capturedAt": 1, "latest._id": 1 }` and `$limit: batchSize`.
 - **Delete:** Attaches `supersededIds` as the transient `compactionToken`. On `delete(message)`, executes `remove(Criteria.where("_id").in(supersededIds))`. Deleting only the exact `_id`s observed in the aggregation snapshot prevents any concurrent same-millisecond insert from being accidentally deleted.
 
@@ -195,8 +195,8 @@ scs-outbox:
   publishing:
     compaction:
       enabled: false          # default; zero compaction beans are created when false or absent
-      inclusions: []          # optional exact destination/binding names or regex:<pattern>
-      exclusions: []          # optional exact destination/binding names or regex:<pattern> (takes precedence)
+      inclusions: []          # optional exact destination names or regex:<pattern>
+      exclusions: []          # optional exact destination names or regex:<pattern> (takes precedence)
 ```
 
 All compaction beans are isolated in dedicated `@AutoConfiguration` classes gated by `@ConditionalOnProperty(value = "scs-outbox.publishing.compaction.enabled", havingValue = "true", matchIfMissing = false)`:
@@ -226,7 +226,7 @@ public interface CompactionFilter {
 }
 ```
 
-- **Default (`PropertyBasedCompactionFilter`, `@ConditionalOnMissingBean`):** Matches destinations/bindings against `scs-outbox.publishing.compaction.inclusions` and `exclusions` using `BindingMatcher` (exact names and `regex:` patterns, exclusions taking precedence).
+- **Default (`PropertyBasedCompactionFilter`, `@ConditionalOnMissingBean`):** Matches `message.getDestination()` against `scs-outbox.publishing.compaction.inclusions` and `exclusions` using `BindingMatcher` (exact destination names and `regex:` patterns, exclusions taking precedence). Matching by `bindingName` can be implemented in a one-line custom `CompactionFilter` bean.
 - **Custom override:** Applications can supply their own `@Bean CompactionFilter` to decide per message based on destination, binding, custom headers (e.g., `event-type`, `compactable`), or payload. Returning `false` stores `COMPACTION_KEY = NULL` so the message is never compacted.
 
 2. **`CompactionKeyExtractor` (`@FunctionalInterface`)** — derives the compaction key within the message's destination:
@@ -241,7 +241,7 @@ public interface CompactionKeyExtractor {
 - **Default (`KafkaKeyCompactionKeyExtractor`, `@ConditionalOnMissingBean`):** Reads `KafkaHeaders.KEY` (`kafka_messageKey`), returns `Optional.empty()` when absent or `null`, and deterministically encodes `byte[]` (Base64) and other key types to `String`.
 - **Custom override:** Applications can supply their own `@Bean CompactionKeyExtractor` to compute composite keys (for example, `eventType + ":" + entityId`) so topics carrying multiple event types can compact safely per event type.
 
-3. **Optional publish-time hook (`OutboxMessagePublishFilter`):** An optional `ObjectProvider<OutboxMessagePublishFilter>` in `OutboxPublishingTask` can be registered independently if an application also needs publish-time filtering on surviving messages (e.g., dropping expired TTL messages). When absent, no filter executes.
+3. **Optional publish-time hook (`OutboxMessagePublishFilter`):** Optional `OutboxMessagePublishFilter` beans (injected as `List<OutboxMessagePublishFilter>` into `OutboxPublishingTask`) can be registered independently if an application also needs publish-time filtering on surviving messages (returning `false` skips/defers a message for the current cycle without deleting it, e.g. for delayed delivery or per-message throttling). When none are registered, no filter executes.
 
 ---
 
@@ -275,7 +275,7 @@ public interface CompactionKeyExtractor {
 ### Limitations
 
 - **Topic compatibility requirement:** Because scs-outbox does not know event payload semantics, enabling default `(destination, kafkaKey)` compaction on a topic carrying heterogeneous or non-idempotent event types (e.g., `OrderCreated` followed by `OrderItemAdded` sharing the same key) will discard earlier events and cause data loss. Applications must either restrict compaction via `inclusions`/`exclusions` to state-transfer/compacted topics, or provide a custom `CompactionFilter` / `CompactionKeyExtractor` (such as keying by `eventType + ":" + entityId`).
-- **Compaction key length (JDBC):** The documented `COMPACTION_KEY` column is `varchar(512)` (customizable by the application, or `text` in PostgreSQL). Custom key extractors or unusually large Kafka keys exceeding the column limit will fail at capture time unless truncated/hashed by a custom `CompactionKeyExtractor`.
+- **Compaction key length (JDBC):** The documented `COMPACTION_KEY` column is `varchar(512)` on PostgreSQL (or `text`) and `varchar(500)` on MariaDB (to stay within InnoDB's 3072-byte `utf8mb4` composite index limit alongside `DESTINATION varchar(256)` and `COMPACTION_SEQ bigint`). Custom key extractors or unusually large Kafka keys exceeding the column limit will fail at capture time unless truncated/hashed by a custom `CompactionKeyExtractor`.
 - **MongoDB single-key BSON document size limit:** Collecting `supersededIds` via `$push` in `$group` is bounded by MongoDB's 16 MB BSON document limit per compaction group (roughly ~300,000 pending superseded messages for a single key simultaneously). Workloads expecting higher per-key accumulation in MongoDB should keep publishing cadence or per-key cardinality well below this threshold.
 - **No retroactive compaction of pre-existing rows:** Rows captured before compaction is enabled (or before a schema upgrade) have `COMPACTION_KEY = NULL` and are published without compaction until drained.
 - **Superseded messages are not archived:** Because compaction discards intermediate states before broker publication, `SCS_OUTBOX_ARCHIVE` records only the published winning messages.
