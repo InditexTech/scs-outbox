@@ -148,6 +148,16 @@ class CompactingJdbcOutboxMessageRepositoryTest {
   }
 
   @Test
+  void build_find_all_query_without_exclusions_or_limit_omits_optional_clauses() {
+    final Query query = this.repository.buildFindAllQuery(null, 0);
+
+    assertThat(query.getSql())
+        .doesNotContain("DESTINATION NOT IN")
+        .doesNotContain("LIMIT");
+    assertThat(query.getParams()).isEmpty();
+  }
+
+  @Test
   void postgresql_subclass_uses_static_distinct_on_with_array_and_limit_params() throws Exception {
     final CompactingPostgresqlJdbcOutboxMessageRepository pgRepo =
         new CompactingPostgresqlJdbcOutboxMessageRepository(this.jdbcTemplate, this.table, this.serializer);

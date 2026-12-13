@@ -401,10 +401,10 @@ class CompactionMongodbIT {
   }
 
   private static void pauseForMillisecondClock() {
-    try {
-      Thread.sleep(5);
-    } catch (final InterruptedException e) {
-      Thread.currentThread().interrupt();
-    }
+    final long startMillis = System.currentTimeMillis();
+    await()
+        .pollInterval(1, TimeUnit.MILLISECONDS)
+        .atMost(1, TimeUnit.SECONDS)
+        .until(() -> System.currentTimeMillis() > startMillis);
   }
 }
