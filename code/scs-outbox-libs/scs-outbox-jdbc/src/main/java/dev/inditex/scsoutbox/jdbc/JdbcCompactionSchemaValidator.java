@@ -30,6 +30,11 @@ public class JdbcCompactionSchemaValidator implements InitializingBean {
     this.validate();
   }
 
+  /**
+   * Verifies that the configured outbox table defines both {@code COMPACTION_KEY} and {@code COMPACTION_SEQ}.
+   *
+   * @throws IllegalStateException if either required column is missing or schema metadata cannot be read
+   */
   public void validate() {
     final Set<String> columns = this.discoverColumns();
     final List<String> missingColumns = new ArrayList<>();
@@ -53,35 +58,36 @@ public class JdbcCompactionSchemaValidator implements InitializingBean {
     try (Connection connection = this.dataSource.getConnection()) {
       final DatabaseMetaData metaData = connection.getMetaData();
       final String catalog = connection.getCatalog();
-      final String schema = this.table.schemaName().value().isBlank() ? null : this.table.schemaName().value();
+      final String schema = this.table.schemaName().value();
       final String tableName = this.table.tableName().value();
 
-      Set<String> columns = readColumnNames(metaData, catalog, schema, tableName);
-      if (columns.isEmpty()) {
-        columns = readColumnNames(metaData, catalog,
-            schema != null ? schema.toLowerCase(Locale.ROOT) : null,
-            tableName.toLowerCase(Locale.ROOT));
-      }
-      if (columns.isEmpty()) {
-        columns = readColumnNames(metaData, catalog,
-            schema != null ? schema.toUpperCase(Locale.ROOT) : null,
-            tableName.toUpperCase(Locale.ROOT));
-      }
-      if (columns.isEmpty() && schema != null) {
-        // MariaDB maps schema to catalog in DatabaseMetaData
-        columns = readColumnNames(metaData, schema, null, tableName);
-        if (columns.isEmpty()) {
-          columns = readColumnNames(metaData, schema, null, tableName.toLowerCase(Locale.ROOT));
-        }
-        if (columns.isEmpty()) {
-          columns = readColumnNames(metaData, schema, null, tableName.toUpperCase(Locale.ROOT));
+      for (final LookupTarget target : buildLookupTargets(catalog, schema, tableName)) {
+        final Set<String> columns = readColumnNames(metaData, target.catalog(), target.schema(), target.tableName());
+        if (!columns.isEmpty()) {
+          return columns;
         }
       }
-      return columns;
+      return Set.of();
     } catch (final SQLException e) {
       throw new IllegalStateException(
           "Failed to inspect schema for outbox compaction on table [" + this.table.getQualifiedTableName() + "].", e);
     }
+  }
+
+  private static List<LookupTarget> buildLookupTargets(final String catalog, final String schema, final String tableName) {
+    final String lowerSchema = schema.toLowerCase(Locale.ROOT);
+    final String upperSchema = schema.toUpperCase(Locale.ROOT);
+    final String lowerTable = tableName.toLowerCase(Locale.ROOT);
+    final String upperTable = tableName.toUpperCase(Locale.ROOT);
+
+    return List.of(
+        new LookupTarget(catalog, schema, tableName),
+        new LookupTarget(catalog, lowerSchema, lowerTable),
+        new LookupTarget(catalog, upperSchema, upperTable),
+        // MariaDB maps schema names to catalog in DatabaseMetaData
+        new LookupTarget(schema, null, tableName),
+        new LookupTarget(schema, null, lowerTable),
+        new LookupTarget(schema, null, upperTable));
   }
 
   private static Set<String> readColumnNames(
@@ -99,5 +105,8 @@ public class JdbcCompactionSchemaValidator implements InitializingBean {
       }
     }
     return columns;
+  }
+
+  private record LookupTarget(String catalog, String schema, String tableName) {
   }
 }

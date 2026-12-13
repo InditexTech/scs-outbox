@@ -25,8 +25,10 @@ import org.springframework.transaction.annotation.Transactional;
  */
 public class CompactingJdbcOutboxMessageRepository extends JdbcOutboxMessageRepository {
 
+  /** Column name storing the optional compaction key. */
   public static final String COMPACTION_KEY_COLUMN = "COMPACTION_KEY";
 
+  /** Column name storing the database-generated monotonic compaction sequence. */
   public static final String COMPACTION_SEQ_COLUMN = "COMPACTION_SEQ";
 
   private static final String FIND_ALL_TEMPLATE = """
@@ -52,6 +54,14 @@ public class CompactingJdbcOutboxMessageRepository extends JdbcOutboxMessageRepo
 
   private final String deleteCompactedSql;
 
+  /**
+   * Creates a new compacting JDBC repository for the given table.
+   *
+   * @param jdbcTemplate the JDBC template to use
+   * @param table the validated outbox table location
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   */
+  @SuppressWarnings("java:S2077") // False positive: schema/table names are validated by DbNamingValidator.
   public CompactingJdbcOutboxMessageRepository(
       final JdbcTemplate jdbcTemplate,
       final Table table,
@@ -67,6 +77,7 @@ public class CompactingJdbcOutboxMessageRepository extends JdbcOutboxMessageRepo
   }
 
   @Override
+  @SuppressWarnings("java:S2077") // False positive: schema/table names are validated by DbNamingValidator.
   protected Query buildFindAllQuery(final Set<String> excludedDestinations, final int maxResults) {
     final List<Object> params = new ArrayList<>();
     final String exclusionClause;

@@ -10,6 +10,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
  */
 public class CompactingMariadbJdbcOutboxMessageRepository extends CompactingJdbcOutboxMessageRepository {
 
+  /**
+   * Creates a new MariaDB compacting repository for the given table.
+   *
+   * @param jdbcTemplate the JDBC template to use
+   * @param table the validated outbox table location
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   */
   public CompactingMariadbJdbcOutboxMessageRepository(
       final JdbcTemplate jdbcTemplate,
       final Table table,

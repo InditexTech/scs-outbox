@@ -15,24 +15,32 @@ public final class CompactingJdbcOutboxMessageRepositoryFactory {
     // Prevent instantiation
   }
 
+  /**
+   * Creates a dialect-appropriate {@link CompactingJdbcOutboxMessageRepository}.
+   *
+   * @param jdbcTemplate the JDBC template to use
+   * @param datasourceMetadata the detected database metadata
+   * @param table the validated outbox table location
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   * @return a compacting JDBC repository instance
+   */
   public static CompactingJdbcOutboxMessageRepository create(
       final JdbcTemplate jdbcTemplate,
       final DataSourceMetadata datasourceMetadata,
       final Table table,
       final OutboxMessageSerializer outboxMessageSerializer) {
 
-    switch (datasourceMetadata.getDatabaseType()) {
-      case POSTGRESQL:
-        return new CompactingPostgresqlJdbcOutboxMessageRepository(
-            jdbcTemplate, table, outboxMessageSerializer);
-      case MARIADB:
-        return new CompactingMariadbJdbcOutboxMessageRepository(
-            jdbcTemplate, table, outboxMessageSerializer);
-      default:
+    return switch (datasourceMetadata.getDatabaseType()) {
+      case POSTGRESQL -> new CompactingPostgresqlJdbcOutboxMessageRepository(
+          jdbcTemplate, table, outboxMessageSerializer);
+      case MARIADB -> new CompactingMariadbJdbcOutboxMessageRepository(
+          jdbcTemplate, table, outboxMessageSerializer);
+      default -> {
         log.warn("Database type {} not specifically handled for compaction, using default compacting JDBC repository implementation.",
             datasourceMetadata.getDatabaseType());
-        return new CompactingJdbcOutboxMessageRepository(
+        yield new CompactingJdbcOutboxMessageRepository(
             jdbcTemplate, table, outboxMessageSerializer);
-    }
+      }
+    };
   }
 }

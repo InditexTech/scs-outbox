@@ -27,6 +27,14 @@ import org.springframework.data.mongodb.core.MongoTemplate;
 @EnableConfigurationProperties({MongoDbProperties.class})
 public class MongoDbCompactionAutoConfiguration {
 
+  /**
+   * Creates the compacting capture repository backed by the primary {@link MongoTemplate}.
+   *
+   * @param templateProvider provider supplying the primary MongoTemplate
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   * @param properties MongoDB outbox configuration properties
+   * @return the compacting capture repository
+   */
   @Bean(OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
   public OutboxMessageRepository compactingOutboxMessageRepository(
       final OutboxMongoTemplateProvider templateProvider,
@@ -40,6 +48,14 @@ public class MongoDbCompactionAutoConfiguration {
     return new CompactingMongoDbOutboxMessageRepository(mongoTemplate, outboxMessageSerializer, properties);
   }
 
+  /**
+   * Creates the compacting publishing repository backed by the dedicated publishing {@link MongoTemplate} (or primary fallback).
+   *
+   * @param templateProvider provider supplying the publishing MongoTemplate
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   * @param properties MongoDB outbox configuration properties
+   * @return the compacting publishing repository
+   */
   @Bean(PUBLISHING_OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
   public OutboxMessageRepository compactingPublishingOutboxMessageRepository(
       final OutboxMongoTemplateProvider templateProvider,

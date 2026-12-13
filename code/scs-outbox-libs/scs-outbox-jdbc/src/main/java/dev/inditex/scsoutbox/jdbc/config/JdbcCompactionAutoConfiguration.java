@@ -38,6 +38,13 @@ import org.springframework.jdbc.core.JdbcTemplate;
 @EnableConfigurationProperties({JdbcProperties.class})
 public class JdbcCompactionAutoConfiguration {
 
+  /**
+   * Creates the startup schema validator verifying compaction columns exist on the primary outbox table.
+   *
+   * @param dataSourceProvider provider supplying the primary data source and metadata
+   * @param properties JDBC outbox configuration properties
+   * @return the schema validator bean
+   */
   @Bean
   @ConditionalOnMissingBean
   public JdbcCompactionSchemaValidator jdbcCompactionSchemaValidator(
@@ -48,6 +55,14 @@ public class JdbcCompactionAutoConfiguration {
     return new JdbcCompactionSchemaValidator(dataSource, table);
   }
 
+  /**
+   * Creates the compacting capture repository backed by the primary data source.
+   *
+   * @param dataSourceProvider provider supplying the primary data source and metadata
+   * @param properties JDBC outbox configuration properties
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   * @return the compacting capture repository
+   */
   @Bean(OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
   public OutboxMessageRepository compactingOutboxMessageRepository(
       final OutboxDataSourceProvider dataSourceProvider,
@@ -67,6 +82,14 @@ public class JdbcCompactionAutoConfiguration {
         outboxMessageSerializer);
   }
 
+  /**
+   * Creates the compacting publishing repository backed by the dedicated publishing data source (or primary fallback).
+   *
+   * @param dataSourceProvider provider supplying the publishing data source and metadata
+   * @param properties JDBC outbox configuration properties
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   * @return the compacting publishing repository
+   */
   @Bean(PUBLISHING_OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
   public OutboxMessageRepository compactingPublishingOutboxMessageRepository(
       final OutboxDataSourceProvider dataSourceProvider,

@@ -40,6 +40,14 @@ public class CompactingPostgresqlJdbcOutboxMessageRepository extends CompactingJ
 
   private final String findAllSql;
 
+  /**
+   * Creates a new PostgreSQL compacting repository for the given table.
+   *
+   * @param jdbcTemplate the JDBC template to use
+   * @param table the validated outbox table location
+   * @param outboxMessageSerializer serializer used for headers and payloads
+   */
+  @SuppressWarnings("java:S2077") // False positive: schema/table names are validated by DbNamingValidator.
   public CompactingPostgresqlJdbcOutboxMessageRepository(
       final JdbcTemplate jdbcTemplate,
       final Table table,

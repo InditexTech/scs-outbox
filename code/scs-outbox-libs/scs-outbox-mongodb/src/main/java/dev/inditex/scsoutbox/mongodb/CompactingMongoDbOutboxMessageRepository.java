@@ -33,6 +33,13 @@ public class CompactingMongoDbOutboxMessageRepository extends MongoDbOutboxMessa
 
   private static final String SUPERSEDED_IDS_FIELD = "supersededIds";
 
+  /**
+   * Creates a new compacting MongoDB repository.
+   *
+   * @param mongoTemplate the MongoTemplate to use
+   * @param serializer serializer used for headers and payloads
+   * @param mongoDbProperties MongoDB outbox configuration properties
+   */
   public CompactingMongoDbOutboxMessageRepository(
       final MongoTemplate mongoTemplate,
       final OutboxMessageSerializer serializer,
