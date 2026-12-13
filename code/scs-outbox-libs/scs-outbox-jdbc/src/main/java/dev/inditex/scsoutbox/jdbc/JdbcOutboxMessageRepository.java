@@ -94,7 +94,7 @@ public class JdbcOutboxMessageRepository implements OutboxMessageRepository {
    * @param query the query to execute
    * @return list of successfully deserialized messages (may be truncated if a deserialization error occurred)
    */
-  private List<OutboxMessage> queryWithDeserializationErrorHandling(Query query) {
+  protected List<OutboxMessage> queryWithDeserializationErrorHandling(Query query) {
     final List<OutboxMessage> messages = new ArrayList<>();
 
     try {
@@ -125,7 +125,7 @@ public class JdbcOutboxMessageRepository implements OutboxMessageRepository {
    * @return the mapped OutboxMessage
    * @throws SQLException if a database access error occurs
    */
-  private OutboxMessage mapRow(ResultSet rs) throws SQLException {
+  protected OutboxMessage mapRow(ResultSet rs) throws SQLException {
     final SerializedOutboxMessage serializedOutboxMessage = SerializedOutboxMessage.builder()
         .id(UUID.fromString(rs.getObject("ID", String.class)))
         .bindingName(rs.getObject("BINDING_NAME", String.class))
@@ -151,10 +151,10 @@ public class JdbcOutboxMessageRepository implements OutboxMessageRepository {
    * Builds the SQL query for finding outbox messages with optional destination exclusions.
    *
    * @param excludedDestinations destinations to exclude, or null for no exclusions
-   * @param maxResults maximum number of results, or <= 0 for unlimited
+   * @param maxResults maximum number of results, or {@code <= 0} for unlimited
    * @return Query object containing SQL and parameters
    */
-  private Query buildFindAllQuery(Set<String> excludedDestinations, int maxResults) {
+  protected Query buildFindAllQuery(Set<String> excludedDestinations, int maxResults) {
     final StringBuilder sql = new StringBuilder("SELECT * FROM " + this.table.getQualifiedTableName());
     final List<Object> params = new ArrayList<>();
 
@@ -185,6 +185,14 @@ public class JdbcOutboxMessageRepository implements OutboxMessageRepository {
 
   protected JdbcTemplate getJdbcTemplate() {
     return this.jdbcTemplate;
+  }
+
+  protected Table getTable() {
+    return this.table;
+  }
+
+  protected OutboxMessageSerializer getSerializer() {
+    return this.serializer;
   }
 
   /**

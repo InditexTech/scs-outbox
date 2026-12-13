@@ -18,6 +18,7 @@ import dev.inditex.scsoutbox.serialization.OutboxMessageSerializer;
 
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +44,7 @@ public class JdbcOutboxAutoConfiguration {
    * @return the capture repository instance
    */
   @Bean(OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
+  @ConditionalOnMissingBean(name = OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
   public OutboxMessageRepository outboxMessageRepository(
       final OutboxDataSourceProvider dataSourceProvider,
       final JdbcProperties properties,
@@ -75,6 +77,7 @@ public class JdbcOutboxAutoConfiguration {
    * @return the publishing repository instance
    */
   @Bean(PUBLISHING_OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
+  @ConditionalOnMissingBean(name = PUBLISHING_OUTBOX_MESSAGE_REPOSITORY_BEAN_NAME)
   public OutboxMessageRepository publishingOutboxMessageRepository(
       final OutboxDataSourceProvider dataSourceProvider,
       final JdbcProperties properties,

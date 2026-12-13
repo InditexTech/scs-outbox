@@ -104,7 +104,11 @@ public class MongoDbOutboxMessageRepository implements OutboxMessageRepository {
     this.mongoTemplate.insert(this.map(outboxMessage), this.getCollectionName());
   }
 
-  private String getCollectionName() {
+  protected MongoTemplate getMongoTemplate() {
+    return this.mongoTemplate;
+  }
+
+  protected String getCollectionName() {
     return this.mongoDbProperties.getCollectionName();
   }
 

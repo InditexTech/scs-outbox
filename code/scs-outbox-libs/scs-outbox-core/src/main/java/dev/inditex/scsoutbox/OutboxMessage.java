@@ -11,10 +11,11 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 
 @Getter
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
-@Builder
+@Builder(toBuilder = true)
 @ToString
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class OutboxMessage {
@@ -37,5 +38,12 @@ public class OutboxMessage {
 
   @NonNull
   private final String bindingName;
+
+  @Nullable
+  private final String compactionKey;
+
+  @ToString.Exclude
+  @Nullable
+  private final Object compactionToken;
 
 }
