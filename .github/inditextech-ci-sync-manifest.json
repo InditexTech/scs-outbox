@@ -36,7 +36,7 @@
   "creation_year": 2026,
   "integrity": {
     "algorithm": "hmac-sha256",
-    "signature": "5a47091986048592327b105c1f6f79e9310ed9c71f3d9aadf2b4184c7f7431d7"
+    "signature": "6945ddb3b923c75f47adef957e4c0508fa7352cf225bf4d446ed61b4c8a588d7"
   },
   "managed_by": "InditexTech CI governance",
   "managed_paths": {
@@ -52,10 +52,14 @@
     ".github/workflows/code-maven_java-sonarcloud-analysis.yml": "dc623a2ef4b6624744dfb6e15b2e6f8dda1384f76e244bbc7421d6674a76d823",
     ".github/workflows/code-release_preview.yml": "efc26d15cde4f7e675b9cc9922851ed904942ec65ef742b7ba06fb2423f9d39d",
     ".github/workflows/codeql.yml": "b4ef9dfddd7b28387b669d48a4228225dc1d6dc76f98d21b65dd4a324d228ad5",
+    ".github/workflows/malware-pr-review.lock.yml": "ee27348b55b852e72c2dca57b237a476fc2c6daebd5e44f58849985a57aecfd0",
+    ".github/workflows/malware-pr-review.lock.yml.license": "a35d027a7fd21fb65feaf1d450b2652177bef15b5a92457630897e7b3551962c",
+    ".github/workflows/malware-pr-review.md": "e82e3fc8c91ba985c3ad14bb01ed2ef488bdb4d7eb840984484c43ff52e5b3c1",
+    ".github/workflows/malware-pr-review.md.license": "a35d027a7fd21fb65feaf1d450b2652177bef15b5a92457630897e7b3551962c",
     ".github/workflows/pr-verify.yml": "5628d1d93c09cb761602fcfc3857c325e2dc542cadc159a1edad58d1818d0de0",
     ".github/workflows/push-verify.yml": "643f6905fa30284af4a2eabac752293b2e785a5e82449bb6d97950624386829c",
     ".github/workflows/scorecard-analysis.yml": "b45c2a0f87801796cefb4363d9f1414891b0734bc07de3f50d4a880e22faea10",
-    ".github/workflows/sync-to-develop.yml": "7921fda10406d9a76ea87a95c1eb2809baa8a842bdcdc618af2e4d1df4945794"
+    ".github/workflows/sync-to-develop.yml": "603e0cb772d1dfa878a740b1637e7a672727d44da60cdb045d176933b507ae6d"
   },
   "managed_variables": {
     "DEVELOPMENT_FLOW": "git-flow",
@@ -76,7 +80,7 @@
   },
   "schema_version": 2,
   "source_digests": {
-    "base": "3f9d3073734892f6e7bf9120025706aa8361102c13522c9481fe586977cd2fbf",
+    "base": "2455d08cca89053b43d71ed3c8b4aedad2604dc9863cdd5b9b46164a6d65a580",
     "java": "15123f852601c5067d2e8024093efc8853a36c721bc00649a2a97e356f8a8df6"
   }
 }
