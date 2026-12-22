@@ -532,6 +532,16 @@ graph TD
 | `jdbc.schema` | `String` | `""` | JDBC archive table schema |
 | `mongodb.collection-name` | `String` | `SCS_OUTBOX_ARCHIVE` | MongoDB archive collection name |
 
+### Compaction properties
+
+> All properties in this section use the prefix **`scs-outbox.publishing.compaction`**.
+
+| Property | Type | Default | Description |
+|----------|------|---------|-------------|
+| `enabled` | `Boolean` | `false` | Enable database-native compaction of pending outbox messages before publishing. When `false` (default), no compaction beans are created and no schema changes are required |
+| `inclusions` | `List<String>` | `[]` (all destinations) | Destinations eligible for compaction. Supports regex with `regex:` prefix. Supports `@RefreshScope` |
+| `exclusions` | `List<String>` | `[]` | Destinations excluded from compaction. Supports regex with `regex:` prefix. **Exclusions take precedence**. Supports `@RefreshScope` |
+
 ### Metrics properties
 
 > All properties in this section use the prefix **`scs-outbox.metrics`**.
@@ -783,6 +793,109 @@ curl -X POST http://localhost:8080/actuator/refresh
 
 > [!NOTE]
 > Global pause takes precedence over per-destination pause.
+
+### Compact pending messages
+
+When an application emits multiple state-replacement updates for the same entity before the outbox publisher runs, scs-outbox can **compact** pending messages at the database layer so only the latest message per compaction group is published and older superseded messages are removed atomically after broker acknowledgment.
+
+> [!WARNING]
+> **Topic compatibility requirement:** scs-outbox does not interpret event payload semantics. Enabling default compaction on a topic carrying heterogeneous or non-idempotent event types (e.g. `OrderCreated` followed by `OrderItemAdded` with the same Kafka key) will discard earlier events and cause data loss. Restrict compaction via `inclusions`/`exclusions` to compatible topics, or supply a custom `CompactionFilter` / `CompactionKeyExtractor`.
+
+Enable compaction in configuration:
+
+```yaml
+scs-outbox:
+  publishing:
+    compaction:
+      enabled: true
+      inclusions:
+        - "orders"
+        - "regex:inventory-.*"
+      exclusions:
+        - "orders-audit"
+```
+
+#### Prepare your database (opt-in)
+
+Existing schemas are untouched when compaction is disabled. When `scs-outbox.publishing.compaction.enabled=true`, add the compaction columns and index (startup fails fast on JDBC if the columns are missing):
+
+<details>
+<summary>PostgreSQL</summary>
+
+```sql
+ALTER TABLE SCS_OUTBOX
+  ADD COLUMN COMPACTION_KEY varchar(512),
+  ADD COLUMN COMPACTION_SEQ bigint GENERATED ALWAYS AS IDENTITY;
+
+CREATE INDEX scs_outbox_compaction_idx
+  ON SCS_OUTBOX (DESTINATION, COMPACTION_KEY, COMPACTION_SEQ DESC)
+  WHERE COMPACTION_KEY IS NOT NULL;
+```
+
+</details>
+
+<details>
+<summary>MariaDB</summary>
+
+```sql
+ALTER TABLE SCS_OUTBOX
+  ADD COLUMN COMPACTION_KEY varchar(500),
+  ADD COLUMN COMPACTION_SEQ bigint NOT NULL AUTO_INCREMENT,
+  ADD UNIQUE INDEX scs_outbox_seq_idx (COMPACTION_SEQ),
+  ADD INDEX scs_outbox_compaction_idx (DESTINATION, COMPACTION_KEY, COMPACTION_SEQ DESC);
+```
+
+</details>
+
+<details>
+<summary>MongoDB (optional index)</summary>
+
+```javascript
+db.SCS_OUTBOX.createIndex(
+  { "destination": 1, "compactionKey": 1, "capturedAt": -1, "_id": -1 },
+  { partialFilterExpression: { "compactionKey": { $type: "string" } } }
+);
+```
+
+</details>
+
+#### Custom filtering and key extraction
+
+By default, compaction groups messages by `(destination, kafka_messageKey)` (`KafkaKeyCompactionKeyExtractor`) and skips messages without a Kafka key (`null`/absent). You can customize both eligibility and key derivation by defining Spring beans:
+
+```java
+@Configuration
+public class CustomCompactionConfig {
+
+  @Bean
+  public CompactionFilter compactionFilter() {
+    // Only compact messages explicitly marked as compactable
+    return message -> Boolean.TRUE.equals(message.getHeaders().get("compactable"));
+  }
+
+  @Bean
+  public CompactionKeyExtractor compactionKeyExtractor() {
+    // Compact per (destination, eventType, kafkaKey) so different event types never overwrite each other
+    return message -> {
+      final Object key = message.getHeaders().get(KafkaHeaders.KEY);
+      final Object eventType = message.getHeaders().get("eventType");
+      if (key == null || eventType == null) {
+        return Optional.empty();
+      }
+      return Optional.of(eventType + ":" + key);
+    };
+  }
+}
+```
+
+You can also register an optional `OutboxMessagePublishFilter` bean to filter pending messages at publish time (returning `false` defers the message to a later cycle without deleting it).
+
+> [!NOTE]
+> - Compaction operates across the **entire** pending table/collection (not limited to `batch-size`).
+> - Messages without a compaction key (keyless messages or messages rejected by `CompactionFilter`) are never compacted and are published in order.
+> - Superseded messages are deleted **only after** the winning message is synchronously acknowledged by the broker; publishing failures leave all rows intact for retry.
+> - Superseded messages are never published to the broker and are therefore not archived in `SCS_OUTBOX_ARCHIVE`.
+> - For design rationale and limitations, see [ADR-0004](docs/adr/0004-db-native-outbox-compaction.md).
 
 ### Regex binding inclusions/exclusions
 

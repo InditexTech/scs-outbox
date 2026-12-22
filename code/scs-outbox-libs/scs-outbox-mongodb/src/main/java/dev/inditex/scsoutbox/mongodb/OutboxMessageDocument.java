@@ -9,13 +9,14 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.ToString;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 @Document("OUTBOX")
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Getter
-@Builder
+@Builder(toBuilder = true)
 @ToString
 @EqualsAndHashCode(onlyExplicitlyIncluded = true)
 public class OutboxMessageDocument {
@@ -38,5 +39,8 @@ public class OutboxMessageDocument {
 
   @NonNull
   private final String bindingName;
+
+  @Nullable
+  private final String compactionKey;
 
 }

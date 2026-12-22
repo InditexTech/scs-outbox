@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- [#90](https://github.com/InditexTech/scs-outbox/issues/90) Opt-in database-native outbox message compaction for PostgreSQL, MariaDB, and MongoDB with pluggable `CompactionFilter`, `CompactionKeyExtractor`, and `OutboxMessagePublishFilter` SPIs
+
 ## [1.3.0] - 2026-12-10
 
 ### Fixed

@@ -1,1 +1,2 @@
+dev.inditex.scsoutbox.compaction.config.OutboxCompactionAutoConfiguration
 dev.inditex.scsoutbox.config.OutboxAutoConfiguration
